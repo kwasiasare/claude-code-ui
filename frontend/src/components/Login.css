@@ -1,0 +1,107 @@
+.login-container {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+}
+
+.login-box {
+  background: #2a2a2a;
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-box h1 {
+  color: #f97316;
+  font-size: 28px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.login-box h2 {
+  color: #e0e0e0;
+  font-size: 20px;
+  margin-bottom: 30px;
+  text-align: center;
+  font-weight: 400;
+}
+
+.login-box form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.login-box input {
+  padding: 12px;
+  border: 1px solid #404040;
+  border-radius: 6px;
+  background: #1a1a1a;
+  color: #e0e0e0;
+  font-size: 14px;
+}
+
+.login-box input:focus {
+  outline: none;
+  border-color: #f97316;
+}
+
+.login-box button[type="submit"] {
+  padding: 12px;
+  background: #f97316;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+.login-box button[type="submit"]:hover:not(:disabled) {
+  background: #ea580c;
+}
+
+.login-box button[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-box .toggle {
+  text-align: center;
+  margin-top: 20px;
+  color: #a0a0a0;
+  font-size: 14px;
+}
+
+.login-box .toggle button {
+  background: none;
+  border: none;
+  color: #f97316;
+  text-decoration: underline;
+  font-size: 14px;
+  padding: 0;
+  margin-left: 5px;
+}
+
+.login-box .message {
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+  font-size: 14px;
+}
+
+.login-box .message.error {
+  background: #7f1d1d;
+  color: #fecaca;
+  border: 1px solid #991b1b;
+}
+
+.login-box .message.success {
+  background: #14532d;
+  color: #bbf7d0;
+  border: 1px solid #166534;
+}

@@ -1,0 +1,16 @@
+Icon Placeholder
+================
+
+For production builds, add these icon files to the electron/ directory:
+
+- icon.png (512x512) - Linux
+- icon.icns - macOS
+- icon.ico - Windows
+
+You can generate these from a single PNG using:
+https://www.electron.build/icons
+or
+npm install -g electron-icon-maker
+electron-icon-maker --input=icon.png --output=./
+
+For now, Electron will use a default icon.
