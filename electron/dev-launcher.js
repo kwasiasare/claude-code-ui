@@ -1,32 +1,28 @@
 /**
- * Cross-platform dev launcher for Claude Code UI desktop.
+ * Cross-platform dev launcher.
  *
- * Spawns backend (Express on :3001), Vite dev server (frontend on :3000),
- * waits for Vite to be ready, then launches Electron pointed at the dev server.
- * Forwards stdio with a colored prefix; kills the whole tree on Ctrl+C / Electron exit.
+ * Spawns the Vite dev server, waits for it to come up, then launches Electron.
+ * No backend spawn — the Express backend was retired in the IPC refactor;
+ * everything that used to live there is now in electron/ipc/*.
  *
- * We invoke node and electron directly (bypassing npm.cmd) so we don't go through a
- * cmd.exe shell on Windows — that avoids both the Node 24 shell-spawn deprecation and
- * orphan-child issues on shutdown.
+ * We invoke node and electron directly (bypassing npm.cmd) so we don't go
+ * through cmd.exe on Windows — that avoids the Node 24 shell-spawn deprecation
+ * and makes Ctrl+C cleanly tear down the whole process tree via taskkill /T.
  */
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
 
 const root = path.resolve(__dirname, '..');
-const backendDir = path.join(root, 'backend');
 const frontendDir = path.join(root, 'frontend');
 const electronDir = __dirname;
 
 const isWin = process.platform === 'win32';
 
-const backendEntry = path.join(backendDir, 'server.js');
 const viteEntry = path.join(frontendDir, 'node_modules', 'vite', 'bin', 'vite.js');
-// require.resolve('electron') returns the path to the Electron binary string.
 const electronBin = require('electron');
 
 const COLORS = {
-  backend: '\x1b[34m',
   frontend: '\x1b[32m',
   electron: '\x1b[35m',
   reset: '\x1b[0m',
@@ -45,9 +41,8 @@ function pipe(name, stream) {
     buf += chunk.toString();
     let idx;
     while ((idx = buf.indexOf('\n')) !== -1) {
-      const line = buf.slice(0, idx);
+      process.stdout.write(`${prefix(name)}${buf.slice(0, idx)}\n`);
       buf = buf.slice(idx + 1);
-      process.stdout.write(`${prefix(name)}${line}\n`);
     }
   });
   stream.on('end', () => {
@@ -63,7 +58,6 @@ function spawnChild(name, command, args, options = {}) {
     windowsHide: true,
     ...options,
   });
-  child._name = name;
   pipe(name, child.stdout);
   pipe(name, child.stderr);
   child.on('exit', (code, signal) => {
@@ -84,14 +78,11 @@ function shutdown(code = 0) {
   for (const c of children) {
     try {
       if (isWin && c.pid) {
-        // Kill the whole process tree (vite forks workers, etc).
         spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
       } else {
         c.kill('SIGTERM');
       }
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
   }
   setTimeout(() => process.exit(code), 800);
 }
@@ -99,14 +90,12 @@ function shutdown(code = 0) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 process.on('exit', () => {
-  // Best-effort cleanup if the launcher dies abruptly.
-  if (!shuttingDown) {
-    for (const c of children) {
-      try {
-        if (isWin && c.pid) spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-        else c.kill('SIGTERM');
-      } catch { /* ignore */ }
-    }
+  if (shuttingDown) return;
+  for (const c of children) {
+    try {
+      if (isWin && c.pid) spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      else c.kill('SIGTERM');
+    } catch { /* ignore */ }
   }
 });
 
@@ -131,12 +120,9 @@ function waitForUrl(url, timeoutMs = 60000, intervalMs = 500) {
 }
 
 (async () => {
-  spawnChild('backend', process.execPath, [backendEntry], { cwd: backendDir });
   spawnChild('frontend', process.execPath, [viteEntry], { cwd: frontendDir });
 
   console.log(`${prefix('electron')}waiting for http://localhost:3000 ...`);
-  // Use 'localhost' (not 127.0.0.1): Vite binds to ::1 by default on Windows, and localhost
-  // resolves to whichever address family the OS prefers, so both Electron and the poller agree.
   try {
     await waitForUrl('http://localhost:3000');
   } catch (err) {

@@ -46,3 +46,4 @@ coverage/
 # Electron
 out/
 squashfs-root/
+.claude/

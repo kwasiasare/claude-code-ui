@@ -6,8 +6,6 @@
   "scripts": {
     "start": "electron .",
     "dev": "node dev-launcher.js",
-    "rebuild:backend": "electron-rebuild -f -w sqlite3 -m ../backend",
-    "prebuild:installer": "npm run rebuild:backend",
     "build": "electron-builder",
     "build:linux": "electron-builder --linux",
     "build:mac": "electron-builder --mac",
@@ -24,27 +22,11 @@
     "files": [
       "main.js",
       "preload.js",
+      "ipc/**/*",
       "node_modules/**/*",
       "package.json"
     ],
     "extraResources": [
-      {
-        "from": "../backend",
-        "to": "backend",
-        "filter": [
-          "**/*",
-          "!database.sqlite",
-          "!.env",
-          "!.env.example",
-          "!node_modules/.cache/**",
-          "!node_modules/**/*.{md,markdown}",
-          "!node_modules/**/test/**",
-          "!node_modules/**/tests/**",
-          "!node_modules/**/*.d.ts",
-          "!node_modules/**/*.map",
-          "!node_modules/**/{LICENSE,license,LICENCE,licence,CHANGELOG,changelog,HISTORY,history,AUTHORS,authors}{,.md,.txt,.markdown}"
-        ]
-      },
       {
         "from": "../frontend/dist",
         "to": "frontend/dist",
