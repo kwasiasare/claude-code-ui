@@ -1,105 +1,132 @@
-import axios from 'axios';
+/**
+ * Renderer-side API surface.
+ *
+ * The renderer now talks to the Electron main process over IPC (window.api.invoke)
+ * instead of HTTP. Export names are kept identical to the previous axios-based version
+ * so components don't change.
+ *
+ * If window.api isn't present (e.g. running in a plain browser without preload),
+ * every call rejects with a clear error rather than silently failing.
+ */
+import { useStore } from '../store/useStore';
 
-// In dev (Vite-served), use the relative '/api' so Vite's proxy handles forwarding to :3001.
-// In packaged builds the renderer runs from file:// where '/api' would resolve to file:///api,
-// so point directly at the local backend that the Electron main process spawns.
-const API_BASE = window.location.protocol === 'http:' || window.location.protocol === 'https:'
-  ? '/api'
-  : 'http://localhost:3001/api';
+function ipc() {
+  if (typeof window !== 'undefined' && window.api) return window.api;
+  throw new Error('window.api is not available — open the app through Electron, not a plain browser.');
+}
 
-const api = axios.create({
-  baseURL: API_BASE,
-});
+function currentUserId() {
+  // Pulled fresh on every call so we always pick up post-login state.
+  return useStore.getState().userId;
+}
 
-// Add auth token to requests
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+function unwrap(result) {
+  if (result && typeof result === 'object' && result.error) {
+    throw new Error(result.error);
   }
-  return config;
-});
+  return result;
+}
 
+// ---------------------------------------------------------------------------
 // Auth
-export const register = (username, password) =>
-  api.post('/auth/register', { username, password });
+// ---------------------------------------------------------------------------
+export const register = async (username, password) => {
+  const result = unwrap(await ipc().invoke('ipc:auth:register', { username, password }));
+  // Match the prior axios shape so existing components see { data: { success, user } }.
+  return { data: result };
+};
 
-export const login = (username, password) =>
-  api.post('/auth/login', { username, password });
+export const login = async (username, password) => {
+  const result = unwrap(await ipc().invoke('ipc:auth:login', { username, password }));
+  return { data: result };
+};
 
+// ---------------------------------------------------------------------------
 // AWS Credentials
-export const saveAwsCredentials = (useSSO, ssoProfile, accessKeyId, secretAccessKey, region) =>
-  api.post('/aws-credentials', { useSSO, ssoProfile, accessKeyId, secretAccessKey, region });
+// ---------------------------------------------------------------------------
+export const saveAwsCredentials = async (useSSO, ssoProfile, accessKeyId, secretAccessKey, region) => {
+  const result = unwrap(await ipc().invoke('ipc:aws:save', {
+    userId: currentUserId(),
+    useSSO, ssoProfile, accessKeyId, secretAccessKey, region,
+  }));
+  return { data: result };
+};
 
-export const getAwsCredentials = () => api.get('/aws-credentials');
+export const getAwsCredentials = async () => {
+  const result = unwrap(await ipc().invoke('ipc:aws:get', { userId: currentUserId() }));
+  return { data: result };
+};
 
+// ---------------------------------------------------------------------------
 // Projects
-export const createProject = (name, folderPath, description) =>
-  api.post('/projects', { name, folderPath, description });
+// ---------------------------------------------------------------------------
+export const createProject = async (name, folderPath, description) => {
+  const result = unwrap(await ipc().invoke('ipc:projects:create', {
+    userId: currentUserId(), name, folderPath, description,
+  }));
+  return { data: result };
+};
 
-export const getProjects = () => api.get('/projects');
+export const getProjects = async () => {
+  const result = unwrap(await ipc().invoke('ipc:projects:list', { userId: currentUserId() }));
+  return { data: result };
+};
 
-export const updateProject = (id, name, description) =>
-  api.put(`/projects/${id}`, { name, description });
+export const updateProject = async (id, name, description) => {
+  const result = unwrap(await ipc().invoke('ipc:projects:update', {
+    userId: currentUserId(), id, name, description,
+  }));
+  return { data: result };
+};
 
-export const deleteProject = (id) => api.delete(`/projects/${id}`);
+export const deleteProject = async (id) => {
+  const result = unwrap(await ipc().invoke('ipc:projects:delete', {
+    userId: currentUserId(), id,
+  }));
+  return { data: result };
+};
 
-// Conversations
-export const createConversation = (projectId, title) =>
-  api.post('/conversations', { projectId, title });
+// ---------------------------------------------------------------------------
+// Conversations + Messages
+// ---------------------------------------------------------------------------
+export const createConversation = async (projectId, title) => {
+  const result = unwrap(await ipc().invoke('ipc:conversations:create', {
+    userId: currentUserId(), projectId, title,
+  }));
+  return { data: result };
+};
 
-export const getConversations = (projectId) =>
-  api.get(`/conversations/${projectId}`);
+export const getConversations = async (projectId) => {
+  const result = unwrap(await ipc().invoke('ipc:conversations:list', {
+    userId: currentUserId(), projectId,
+  }));
+  return { data: result };
+};
 
-export const getMessages = (conversationId) =>
-  api.get(`/messages/${conversationId}`);
+export const getMessages = async (conversationId) => {
+  const result = unwrap(await ipc().invoke('ipc:messages:list', { conversationId }));
+  return { data: result };
+};
 
-// Chat with streaming
+// ---------------------------------------------------------------------------
+// Chat — IPC streaming via a per-call streamId channel
+// ---------------------------------------------------------------------------
 export const streamChat = async (conversationId, message, model, onChunk, onDone, onError) => {
   try {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`${API_BASE}/chat`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ conversationId, message, model }),
+    const result = unwrap(await ipc().invoke('ipc:chat:send', {
+      userId: currentUserId(),
+      conversationId, message, model,
+    }));
+    const { streamId } = result;
+    const off = ipc().on(streamId, (data) => {
+      if (data.error)      { off(); onError(data.error); }
+      else if (data.done)  { off(); onDone(); }
+      else if (data.chunk) onChunk(data.chunk);
     });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      const chunk = decoder.decode(value);
-      const lines = chunk.split('\n');
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const data = JSON.parse(line.substring(6));
-
-          if (data.error) {
-            onError(data.error);
-            return;
-          } else if (data.done) {
-            onDone();
-            return;
-          } else if (data.chunk) {
-            onChunk(data.chunk);
-          }
-        }
-      }
-    }
-  } catch (error) {
-    onError(error.message);
+  } catch (err) {
+    onError(err.message);
   }
 };
 
-export default api;
+// Legacy default export — some callers may import this. Kept as a no-op object.
+export default {};

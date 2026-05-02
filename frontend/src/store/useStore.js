@@ -1,14 +1,18 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+// Refactor: dropped `token` (no JWT — IPC trust boundary) in favor of plain `userId`.
+// Components that previously read `token` to gate routes now read `userId` for the same purpose.
 export const useStore = create(
   persist(
     (set, get) => ({
-      // Auth
-      token: null,
+      // Auth: `userId` is the source of truth; `token` is a mirror kept for
+      // backwards-compat with components that read state.token to gate routes.
+      userId: null,
       user: null,
-      setAuth: (token, user) => set({ token, user }),
-      logout: () => set({ token: null, user: null, currentProject: null }),
+      token: null,
+      setAuth: (userId, user) => set({ userId, user, token: userId }),
+      logout: () => set({ userId: null, user: null, token: null, currentProject: null }),
 
       // Projects
       projects: [],
@@ -61,8 +65,9 @@ export const useStore = create(
     {
       name: 'claude-ui-storage',
       partialize: (state) => ({
-        token: state.token,
+        userId: state.userId,
         user: state.user,
+        token: state.token,
         currentProject: state.currentProject,
         currentConversation: state.currentConversation,
       }),

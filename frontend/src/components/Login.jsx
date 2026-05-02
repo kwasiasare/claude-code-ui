@@ -25,12 +25,11 @@ function Login() {
         setIsRegister(false);
         setError('Registration successful! Please login.');
       } else {
-        const { token, userId, username: userName } = response.data;
-        localStorage.setItem('token', token);
-        setAuth(token, { id: userId, username: userName });
+        const { userId, username: userName } = response.data;
+        setAuth(userId, { id: userId, username: userName });
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'An error occurred');
+      setError(err.response?.data?.error || err.message || 'An error occurred');
     } finally {
       setLoading(false);
     }

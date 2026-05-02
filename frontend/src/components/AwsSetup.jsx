@@ -25,7 +25,7 @@ function AwsSetup({ onComplete, onClose }) {
       }
       onComplete();
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to save credentials');
+      setError(err.response?.data?.error || err.message || 'Failed to save credentials');
     } finally {
       setLoading(false);
     }

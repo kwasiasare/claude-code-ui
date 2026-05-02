@@ -131,13 +131,18 @@ function createWindow() {
 
 // App lifecycle
 app.on('ready', () => {
-  // Refactor Step 1: open the in-process database. Coexists with the spawned backend
-  // (read-only verification only — no writes from this side yet). Both point at the
-  // same userData/database.sqlite file; with WAL journaling that's safe.
+  // Open the in-process database and register all IPC handlers. This is the
+  // primary code path now — the renderer talks to main via IPC, not HTTP.
   try {
-    ipcDb.open();
+    const db = ipcDb.open();
+    require('./ipc/auth').register(db);
+    require('./ipc/aws').register(db);
+    require('./ipc/projects').register(db);
+    require('./ipc/conversations').register(db);
+    require('./ipc/chat').register(db);
+    console.log('[ipc] handlers registered');
   } catch (err) {
-    console.error('[db] failed to open:', err);
+    console.error('[ipc] failed to initialize:', err);
   }
 
   // In dev (run via dev-launcher.js), the backend is already managed by the launcher.
