@@ -5,10 +5,14 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "dev": "node dev-launcher.js",
+    "rebuild:backend": "electron-rebuild -f -w sqlite3 -m ../backend",
+    "prebuild:installer": "npm run rebuild:backend",
     "build": "electron-builder",
     "build:linux": "electron-builder --linux",
     "build:mac": "electron-builder --mac",
     "build:win": "electron-builder --win",
+    "build:installer": "electron-builder --win",
     "pack": "electron-builder --dir"
   },
   "build": {
@@ -20,45 +24,88 @@
     "files": [
       "main.js",
       "preload.js",
-      {
-        "from": "../frontend/dist",
-        "to": "frontend/dist",
-        "filter": ["**/*"]
-      }
+      "node_modules/**/*",
+      "package.json"
     ],
     "extraResources": [
       {
         "from": "../backend",
         "to": "backend",
-        "filter": ["**/*", "!node_modules", "!database.sqlite"]
+        "filter": [
+          "**/*",
+          "!database.sqlite",
+          "!.env",
+          "!.env.example",
+          "!node_modules/.cache/**",
+          "!node_modules/**/*.{md,markdown}",
+          "!node_modules/**/test/**",
+          "!node_modules/**/tests/**",
+          "!node_modules/**/*.d.ts",
+          "!node_modules/**/*.map",
+          "!node_modules/**/{LICENSE,license,LICENCE,licence,CHANGELOG,changelog,HISTORY,history,AUTHORS,authors}{,.md,.txt,.markdown}"
+        ]
+      },
+      {
+        "from": "../frontend/dist",
+        "to": "frontend/dist",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
-    "asarUnpack": [
-      "frontend/dist/**/*"
-    ],
     "linux": {
-      "target": ["AppImage", "deb"],
-      "category": "Development",
-      "icon": "icon.png"
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development"
     },
     "mac": {
-      "target": ["dmg", "zip"],
-      "category": "public.app-category.developer-tools",
-      "icon": "icon.icns"
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools"
     },
     "win": {
-      "target": ["nsis", "portable"],
-      "icon": "icon.ico"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Claude Code UI",
+      "uninstallDisplayName": "Claude Code UI",
+      "artifactName": "Claude-Code-UI-Setup-${version}.${ext}"
     }
   },
   "dependencies": {
-    "electron-store": "^8.1.0"
+    "better-sqlite3": "^11.9.1",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "electron-store": "^8.1.0",
+    "wait-on": "^9.0.5"
   },
   "devDependencies": {
+    "@electron/rebuild": "^3.7.2",
     "electron": "^28.2.0",
     "electron-builder": "^24.9.1"
   },
-  "keywords": ["claude", "bedrock", "ai", "desktop"],
+  "keywords": [
+    "claude",
+    "bedrock",
+    "ai",
+    "desktop"
+  ],
   "author": "",
   "license": "MIT"
 }

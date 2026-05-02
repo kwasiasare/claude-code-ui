@@ -3,6 +3,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const Store = require('electron-store');
 const fs = require('fs');
+const ipcDb = require('./ipc/db');
 
 const store = new Store();
 let mainWindow;
@@ -24,16 +25,20 @@ function startBackend() {
     store.set('jwtSecret', jwtSecret);
   }
 
-  backendProcess = spawn('node', ['server.js'], {
+  // Use Electron's bundled Node (process.execPath + ELECTRON_RUN_AS_NODE) so the
+  // packaged installer doesn't require the user to have Node.js installed.
+  backendProcess = spawn(process.execPath, ['server.js'], {
     cwd: backendPath,
     env: {
       ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
       PORT: '3001',
       NODE_ENV: isDev ? 'development' : 'production',
       JWT_SECRET: jwtSecret,
       DATABASE_PATH: path.join(app.getPath('userData'), 'database.sqlite')
     },
-    stdio: 'inherit'
+    stdio: 'inherit',
+    windowsHide: true
   });
 
   backendProcess.on('error', (err) => {
@@ -71,8 +76,10 @@ function createWindow() {
   // Load the frontend
   const isDev = !app.isPackaged;
 
-  // Always open DevTools for debugging
-  mainWindow.webContents.openDevTools();
+  // Open DevTools in dev only — packaged users shouldn't see the inspector by default.
+  if (!app.isPackaged) {
+    mainWindow.webContents.openDevTools();
+  }
 
   // Log paths for debugging
   console.log('App path:', app.getAppPath());
@@ -124,12 +131,27 @@ function createWindow() {
 
 // App lifecycle
 app.on('ready', () => {
-  startBackend();
+  // Refactor Step 1: open the in-process database. Coexists with the spawned backend
+  // (read-only verification only — no writes from this side yet). Both point at the
+  // same userData/database.sqlite file; with WAL journaling that's safe.
+  try {
+    ipcDb.open();
+  } catch (err) {
+    console.error('[db] failed to open:', err);
+  }
 
-  // Wait a bit for backend to start
-  setTimeout(() => {
+  // In dev (run via dev-launcher.js), the backend is already managed by the launcher.
+  // Only spawn it ourselves in packaged builds.
+  const shouldStartBackend = app.isPackaged && !process.env.SKIP_BACKEND_SPAWN;
+  if (shouldStartBackend) {
+    startBackend();
+    // Wait a bit for backend to start before opening the window.
+    setTimeout(() => {
+      createWindow();
+    }, 2000);
+  } else {
     createWindow();
-  }, 2000);
+  }
 });
 
 app.on('window-all-closed', () => {
@@ -151,6 +173,7 @@ app.on('before-quit', () => {
 // Handle app quit
 app.on('will-quit', () => {
   stopBackend();
+  ipcDb.close();
 });
 
 // IPC handlers

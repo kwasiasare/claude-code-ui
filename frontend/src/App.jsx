@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useStore } from './store/useStore';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
@@ -9,7 +9,7 @@ function App() {
   const token = useStore((state) => state.token);
 
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         <Route
           path="/login"
@@ -20,7 +20,7 @@ function App() {
           element={token ? <Dashboard /> : <Navigate to="/login" />}
         />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 

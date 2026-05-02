@@ -1,0 +1,17 @@
+{
+  "name": "claude-code-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root orchestrator for Claude Code UI desktop app (backend + frontend + electron)",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install && npm --prefix electron install",
+    "dev": "npm --prefix electron run dev",
+    "start": "npm --prefix electron run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:desktop": "npm run build:frontend && npm --prefix electron run build",
+    "build:win": "npm run build:frontend && npm --prefix electron run build:win",
+    "build:mac": "npm run build:frontend && npm --prefix electron run build:mac",
+    "build:linux": "npm run build:frontend && npm --prefix electron run build:linux",
+    "pack": "npm run build:frontend && npm --prefix electron run pack"
+  }
+}

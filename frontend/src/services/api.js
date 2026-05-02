@@ -1,6 +1,11 @@
 import axios from 'axios';
 
-const API_BASE = '/api';
+// In dev (Vite-served), use the relative '/api' so Vite's proxy handles forwarding to :3001.
+// In packaged builds the renderer runs from file:// where '/api' would resolve to file:///api,
+// so point directly at the local backend that the Electron main process spawns.
+const API_BASE = window.location.protocol === 'http:' || window.location.protocol === 'https:'
+  ? '/api'
+  : 'http://localhost:3001/api';
 
 const api = axios.create({
   baseURL: API_BASE,
