@@ -42,12 +42,12 @@ export const login = async (username, password) => {
 };
 
 // ---------------------------------------------------------------------------
-// AWS Credentials
+// AWS Credentials — SSO-only. Claude Code via Bedrock uses the AWS CLI's
+// cached SSO tokens (~/.aws/sso/cache); we just record the profile name.
 // ---------------------------------------------------------------------------
-export const saveAwsCredentials = async (useSSO, ssoProfile, accessKeyId, secretAccessKey, region) => {
+export const saveAwsCredentials = async (_useSSO, ssoProfile, _accessKeyId, _secretAccessKey, region) => {
   const result = unwrap(await ipc().invoke('ipc:aws:save', {
-    userId: currentUserId(),
-    useSSO, ssoProfile, accessKeyId, secretAccessKey, region,
+    userId: currentUserId(), ssoProfile, region,
   }));
   return { data: result };
 };
@@ -55,6 +55,26 @@ export const saveAwsCredentials = async (useSSO, ssoProfile, accessKeyId, secret
 export const getAwsCredentials = async () => {
   const result = unwrap(await ipc().invoke('ipc:aws:get', { userId: currentUserId() }));
   return { data: result };
+};
+
+export const listAwsProfiles = async () => {
+  const result = unwrap(await ipc().invoke('ipc:aws:listProfiles'));
+  return result.profiles || [];
+};
+
+/** Drives `aws sso login`. onLine(text, kind) called for each stdout/stderr line. */
+export const startAwsSsoLogin = async (ssoProfile, onLine, onDone, onError) => {
+  try {
+    const result = unwrap(await ipc().invoke('ipc:aws:login', { ssoProfile }));
+    const { streamId } = result;
+    const off = ipc().on(streamId, (data) => {
+      if (data.error)     { off(); onError(data.error); }
+      else if (data.done) { off(); onDone(); }
+      else if (data.line) onLine(data.line, data.kind || 'stdout');
+    });
+  } catch (err) {
+    onError(err.message);
+  }
 };
 
 // ---------------------------------------------------------------------------

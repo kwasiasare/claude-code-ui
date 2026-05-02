@@ -190,6 +190,29 @@
   font-size: 14px;
 }
 
+.sso-log {
+  margin-top: 16px;
+  padding: 12px;
+  background: #0d0d0d;
+  border: 1px solid #303030;
+  border-radius: 6px;
+  font-family: "SF Mono", Consolas, Menlo, monospace;
+  font-size: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.sso-log .log-line {
+  padding: 1px 0;
+  color: #c8c8c8;
+}
+
+.sso-log .log-line.stderr {
+  color: #f5a97f;
+}
+
 .help-text {
   margin-top: 25px;
   padding: 15px;
