@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ipcDb = require('./ipc/db');
@@ -86,3 +86,15 @@ app.on('will-quit', () => {
 // Small utility surface for the legacy preload contextBridge.
 ipcMain.handle('get-app-path', () => app.getPath('userData'));
 ipcMain.handle('get-version', () => app.getVersion());
+
+// Native folder picker. Returns { path } on selection or { cancelled: true } if dismissed.
+ipcMain.handle('ipc:dialog:pickFolder', async (_event, payload = {}) => {
+  const win = BrowserWindow.getFocusedWindow() || mainWindow;
+  const result = await dialog.showOpenDialog(win, {
+    title: payload.title || 'Select project folder',
+    defaultPath: payload.defaultPath,
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (result.canceled || result.filePaths.length === 0) return { cancelled: true };
+  return { path: result.filePaths[0] };
+});

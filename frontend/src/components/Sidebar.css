@@ -237,3 +237,31 @@
 .user-info strong {
   color: #e0e0e0;
 }
+
+.folder-picker {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.folder-picker input {
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-picker .browse-button {
+  background: #1a1a1a;
+  border: 1px solid #404040;
+  color: #c0c0c0;
+  padding: 0 10px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.folder-picker .browse-button:hover {
+  background: #303030;
+  color: #f97316;
+  border-color: #f97316;
+}

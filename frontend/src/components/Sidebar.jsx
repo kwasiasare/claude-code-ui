@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/useStore';
-import { createProject, deleteProject, getConversations, createConversation } from '../services/api';
-import { FolderPlus, LogOut, Settings, MessageSquarePlus, Trash2 } from 'lucide-react';
+import { createProject, deleteProject, getConversations, createConversation, pickFolder } from '../services/api';
+import { FolderPlus, LogOut, Settings, MessageSquarePlus, Trash2, FolderOpen } from 'lucide-react';
 import './Sidebar.css';
 
 function Sidebar({ onAwsSetup }) {
@@ -34,6 +34,18 @@ function Sidebar({ onAwsSetup }) {
       setShowNewProject(false);
     } catch (error) {
       alert('Failed to create project: ' + error.message);
+    }
+  };
+
+  const handleBrowseFolder = async () => {
+    try {
+      const chosen = await pickFolder({
+        title: 'Select project folder',
+        defaultPath: folderPath || undefined,
+      });
+      if (chosen) setFolderPath(chosen);
+    } catch (error) {
+      alert('Failed to open folder picker: ' + error.message);
     }
   };
 
@@ -113,13 +125,23 @@ function Sidebar({ onAwsSetup }) {
               onChange={(e) => setProjectName(e.target.value)}
               required
             />
-            <input
-              type="text"
-              placeholder="Folder path"
-              value={folderPath}
-              onChange={(e) => setFolderPath(e.target.value)}
-              required
-            />
+            <div className="folder-picker">
+              <input
+                type="text"
+                placeholder="Folder path"
+                value={folderPath}
+                onChange={(e) => setFolderPath(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                onClick={handleBrowseFolder}
+                className="icon-button browse-button"
+                title="Browse for folder"
+              >
+                <FolderOpen size={16} />
+              </button>
+            </div>
             <textarea
               placeholder="Description (optional)"
               value={projectDescription}

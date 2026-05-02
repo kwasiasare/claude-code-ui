@@ -57,6 +57,16 @@ export const getAwsCredentials = async () => {
   return { data: result };
 };
 
+// ---------------------------------------------------------------------------
+// Native dialogs
+// ---------------------------------------------------------------------------
+
+/** Opens a folder-picker dialog. Returns the chosen absolute path or null if cancelled. */
+export const pickFolder = async (options = {}) => {
+  const result = unwrap(await ipc().invoke('ipc:dialog:pickFolder', options));
+  return result.cancelled ? null : result.path;
+};
+
 export const listAwsProfiles = async () => {
   const result = unwrap(await ipc().invoke('ipc:aws:listProfiles'));
   return result.profiles || [];
