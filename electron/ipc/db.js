@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS messages (
 
 let dbInstance = null;
 
+function applyMigrations(db) {
+  // conversations.claude_session_id — populated when Claude Code emits its session id
+  // on the first turn so subsequent turns can use --resume.
+  const cols = db.prepare("PRAGMA table_info(conversations)").all();
+  if (!cols.some((c) => c.name === 'claude_session_id')) {
+    db.exec("ALTER TABLE conversations ADD COLUMN claude_session_id TEXT");
+    console.log('[db] migration: added conversations.claude_session_id');
+  }
+}
+
+
 function legacyDbCandidates() {
   // Old spawned-backend layouts where the .sqlite file might live.
   // We try them in order on first run; first hit wins.
@@ -102,6 +113,9 @@ function open() {
 
   dbInstance = new Database(dbPath);
   dbInstance.exec(SCHEMA_SQL);
+
+  // Additive migrations for columns added after the original schema.
+  applyMigrations(dbInstance);
 
   const tableCount = dbInstance.prepare(
     "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
